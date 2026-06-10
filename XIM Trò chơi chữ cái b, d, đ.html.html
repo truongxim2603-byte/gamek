@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bé làm quen chữ cái b, d, đ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Fredoka One', cursive; background: linear-gradient(135deg, #e0f7fa, #fff); }
+        .game-card { transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .bubble-btn { transition: transform 0.2s; }
+        .bubble-btn:active { transform: scale(0.9); }
+        .fade-in { animation: fadeIn 0.5s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <div id="game-container" class="bg-white rounded-[3rem] shadow-2xl p-8 max-w-md w-full text-center border-[8px] border-white relative overflow-hidden">
+        
+        <!-- Start Screen -->
+        <div id="start-screen" class="space-y-6">
+            <div class="text-8xl">🧸</div>
+            <h1 class="text-4xl text-blue-500">Bé học chữ cái</h1>
+            <p class="text-gray-500">Cùng phân biệt b - d - đ nhé!</p>
+            <button onclick="startGame()" class="w-full bg-yellow-400 text-white text-2xl py-4 rounded-full shadow-lg hover:bg-yellow-500 transition-all">
+                Bắt đầu chơi
+            </button>
+        </div>
+
+        <!-- Game Screen -->
+        <div id="game-screen" class="hidden fade-in space-y-6">
+            <div id="progress-bar" class="w-full bg-gray-200 h-4 rounded-full overflow-hidden">
+                <div id="progress" class="bg-green-500 h-full w-0 transition-all duration-500"></div>
+            </div>
+            <div id="emoji-display" class="text-8xl my-4 animate-bounce">⚽</div>
+            <div id="object-name" class="text-xl text-blue-600 font-bold lowercase tracking-wider italic"></div>
+            <div id="word-display" class="text-6xl text-gray-800 tracking-widest bg-gray-50 rounded-2xl py-2 inline-block px-6 border-2 border-dashed border-gray-300">_óng</div>
+            
+            <div class="grid grid-cols-3 gap-4 mt-8">
+                <button onclick="checkAnswer('b')" class="bubble-btn text-5xl p-6 bg-blue-400 text-white rounded-3xl shadow-xl">b</button>
+                <button onclick="checkAnswer('d')" class="bubble-btn text-5xl p-6 bg-yellow-400 text-white rounded-3xl shadow-xl">d</button>
+                <button onclick="checkAnswer('đ')" class="bubble-btn text-5xl p-6 bg-red-400 text-white rounded-3xl shadow-xl">đ</button>
+            </div>
+            <div id="feedback" class="text-2xl h-10 font-bold text-gray-600"></div>
+        </div>
+
+        <!-- Result Screen -->
+        <div id="result-screen" class="hidden fade-in space-y-6">
+            <div class="text-8xl">🎉</div>
+            <h2 class="text-4xl text-green-500">Tuyệt vời!</h2>
+            <p id="score-text" class="text-2xl text-gray-600"></p>
+            <button onclick="location.reload()" class="bg-blue-500 text-white px-10 py-4 rounded-full text-xl hover:bg-blue-600">Chơi lại</button>
+        </div>
+    </div>
+
+    <script>
+        const questions = [
+            { word: "bóng", answer: "b", display: "_óng", emoji: "⚽", name: "quả bóng" },
+            { word: "dế", answer: "d", display: "_ế", emoji: "🦗", name: "con dế" },
+            { word: "đàn", answer: "đ", display: "_àn", emoji: "🎸", name: "cây đàn" },
+            { word: "bàn", answer: "b", display: "_àn", emoji: "🪑", name: "cái bàn" },
+            { word: "dưa", answer: "d", display: "_ưa", emoji: "🍉", name: "quả dưa" },
+            { word: "đá", answer: "đ", display: "_á", emoji: "🪨", name: "hòn đá" },
+            { word: "bướm", answer: "b", display: "_ướm", emoji: "🦋", name: "con bướm" },
+            { word: "dứa", answer: "d", display: "_ứa", emoji: "🍍", name: "quả dứa" },
+            { word: "đèn", answer: "đ", display: "_èn", emoji: "💡", name: "cái đèn" }
+        ];
+
+        let currentIndex = 0;
+        let score = 0;
+        let synth, bgMusic;
+
+        async function initAudio() {
+            await Tone.start();
+            synth = new Tone.PolySynth(Tone.Synth).toDestination();
+            
+            // Simple happy loop
+            bgMusic = new Tone.Sequence((time, note) => {
+                synth.triggerAttackRelease(note, "4n", time);
+            }, ["C4", "E4", "G4", "C5"], "4n");
+            bgMusic.start(0);
+            Tone.Transport.start();
+        }
+
+        function playSound(type) {
+            if (type === 'correct') {
+                synth.triggerAttackRelease(["C5", "E5", "G5"], "8n");
+            } else {
+                synth.triggerAttackRelease(["C3", "D#3"], "8n");
+            }
+        }
+
+        function startGame() {
+            initAudio();
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            renderQuestion();
+        }
+
+        function renderQuestion() {
+            if (currentIndex >= questions.length) {
+                document.getElementById('game-screen').classList.add('hidden');
+                document.getElementById('result-screen').classList.remove('hidden');
+                document.getElementById('score-text').innerText = `Bé hoàn thành ${score}/${questions.length} câu!`;
+                return;
+            }
+
+            const q = questions[currentIndex];
+            document.getElementById('emoji-display').innerText = q.emoji;
+            document.getElementById('object-name').innerText = q.name;
+            document.getElementById('word-display').innerText = q.display;
+            document.getElementById('progress').style.width = `${(currentIndex / questions.length) * 100}%`;
+            document.getElementById('feedback').innerText = "";
+        }
+
+        function checkAnswer(selected) {
+            const q = questions[currentIndex];
+            const feedback = document.getElementById('feedback');
+            
+            if (selected === q.answer) {
+                playSound('correct');
+                feedback.innerText = "Đúng rồi! Giỏi quá! 🌟";
+                feedback.className = "text-2xl h-10 font-bold text-green-500 animate-pulse";
+                score++;
+                setTimeout(() => {
+                    currentIndex++;
+                    renderQuestion();
+                }, 1200);
+            } else {
+                playSound('wrong');
+                feedback.innerText = "Ôi, thử lại nhé bé!";
+                feedback.className = "text-2xl h-10 font-bold text-red-500";
+            }
+        }
+    </script>
+</body>
+</html>
